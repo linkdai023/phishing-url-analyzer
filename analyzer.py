@@ -184,15 +184,40 @@ def check_typosquatting(parsed: SplitResult) -> Signal | None:
     return None
 
 
+# Every brand we know, mapped to the domains it really owns.
+# Used by two rules:
+#  - brand impersonation: the exact brand word appears, but not on one of these domains
+#  - typosquatting: a word is one or two letters away from one of these brands
+# Missing an official domain here causes false alarms, so keep this list accurate.
 OFFICIAL_DOMAINS = {
-    "paypal": {"paypal.com"},
+    "paypal": {"paypal.com", "paypal.me"},
     "apple": {"apple.com", "icloud.com"},
     "google": {"google.com", "google.ca"},
     "amazon": {"amazon.com", "amazon.ca"},
     "microsoft": {"microsoft.com"},
+    "outlook": {"outlook.com", "office.com", "live.com", "office365.com"},
+    "office365": {"office365.com", "office.com", "microsoft.com"},
     "netflix": {"netflix.com"},
+    "facebook": {"facebook.com", "fb.com"},
+    "instagram": {"instagram.com"},
+    "whatsapp": {"whatsapp.com", "whatsapp.net"},
+    "telegram": {"telegram.org", "telegram.me", "t.me"},
+    "linkedin": {"linkedin.com"},
+    "dropbox": {"dropbox.com"},
+    "docusign": {"docusign.com", "docusign.net"},
+    "roblox": {"roblox.com"},
+    "steamcommunity": {"steamcommunity.com"},
+    "steampowered": {"steampowered.com"},
+    "shopify": {"shopify.com"},
+    "coinbase": {"coinbase.com"},
+    "binance": {"binance.com"},
+    "metamask": {"metamask.io"},
+    "trezor": {"trezor.io"},
+    "ledger": {"ledger.com"},
     "scotiabank": {"scotiabank.com"},
     "interac": {"interac.ca"},
+    "canadapost": {"canadapost.ca", "canadapost-postescanada.ca"},
+    "fedex": {"fedex.com"},
 }
 
 FREE_HOSTING = {
@@ -216,15 +241,8 @@ SENSITIVE_WORDS = [
     "canadapost", "interac", "scotiabank",
 ]
 
-# Brands checked for look-alike spellings. "icloud" is left out on purpose:
-# the common word "cloud" is only one letter away from it.
-TYPO_BRANDS = [
-    "paypal", "apple", "google", "amazon", "microsoft", "netflix", "facebook",
-    "instagram", "whatsapp", "telegram", "roblox", "steamcommunity", "steampowered",
-    "shopify", "coinbase", "binance", "metamask", "trezor", "ledger", "outlook",
-    "office365", "linkedin", "dropbox", "docusign", "scotiabank", "interac",
-    "canadapost", "fedex",
-]
+# The typosquatting rule checks every brand in OFFICIAL_DOMAINS.
+TYPO_BRANDS = list(OFFICIAL_DOMAINS)
 
 # Digits that look like letters: 0->o, 1->l, 3->e, 4->a, 5->s, 7->t
 LOOKALIKE_DIGITS = str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t"})

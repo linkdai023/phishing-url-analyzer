@@ -235,3 +235,19 @@ def test_real_brand_domain_does_not_trigger():
 def test_common_word_near_a_brand_does_not_trigger():
     assert check_typosquatting(urlsplit("https://cloud.example.com")) is None
     assert check_typosquatting(urlsplit("https://example.com")) is None
+
+
+# The gap between the two brand rules: the exact brand word on a domain
+# that is not the brand's own. Typosquatting skips it (it is not a typo),
+# so brand impersonation must catch it.
+
+def test_exact_brand_with_extra_word_is_caught():
+    assert check_brand_impersonation(urlsplit("https://roblox-login.com")) is not None
+
+
+def test_exact_brand_with_foreign_suffix_is_caught():
+    assert check_brand_impersonation(urlsplit("https://roblox.com.bz")) is not None
+
+
+def test_official_domain_of_new_brand_is_not_flagged():
+    assert check_brand_impersonation(urlsplit("https://www.roblox.com")) is None
