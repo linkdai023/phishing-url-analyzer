@@ -1,4 +1,5 @@
 import csv
+import glob
 import sys
 
 from analyzer import analyze
@@ -45,12 +46,16 @@ def main():
     phishing = load_lines(phishing_path)
 
     if phishing_path != DEV_PATH:
-        # The feed is a rolling list: some URLs may also be in the dev set.
-        # Remove them, otherwise the "test" would include questions we already saw.
-        dev = set(load_lines(DEV_PATH))
+        # The feed is a rolling list: some URLs may also be in older sets we have
+        # already looked at. Remove them, otherwise the "test" would include
+        # questions we already saw.
+        seen = set()
+        for other in sorted(glob.glob("data/openphish_*.txt")):
+            if other != phishing_path:
+                seen |= set(load_lines(other))
         before = len(phishing)
-        phishing = [u for u in phishing if u not in dev]
-        print(f"Test set: {phishing_path}  ({before - len(phishing)} URLs also in the dev set were removed)")
+        phishing = [u for u in phishing if u not in seen]
+        print(f"Test set: {phishing_path}  ({before - len(phishing)} URLs already seen in older sets were removed)")
     else:
         print(f"Development set: {phishing_path}")
     benign = load_benign("data/top-1m.csv", N_BENIGN) + load_lines("data/benign_free_hosting.txt")
