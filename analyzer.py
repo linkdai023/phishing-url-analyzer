@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit, SplitResult
 
 from domain_age import fetch_registration_date
+from similarity import edit_distance
 
 
 @dataclass
@@ -150,6 +151,39 @@ def check_domain_age(parsed: SplitResult) -> Signal | None:
     return None
 
 
+def normalize_token(token: str) -> str:
+    """Undo common tricks: drop trailing digits, turn look-alike digits into letters.
+    e.g. "sh0pify12" -> "shopify"."""
+    return token.rstrip("0123456789").translate(LOOKALIKE_DIGITS)
+
+
+def check_typosquatting(parsed: SplitResult) -> Signal | None:
+    if parsed.hostname is None:
+        return None
+    ext = tldextract.extract(parsed.hostname)
+    registered = f"{ext.domain}.{ext.suffix}"
+    # On a free platform the attacker controls the subdomain, so check it too.
+    # Otherwise only the registered name matters (e.g. "robiox" in robiox.com.gr).
+    text = f"{ext.subdomain}.{ext.domain}" if registered in FREE_HOSTING else ext.domain
+    for token in text.replace("-", ".").split("."):
+        if len(token) < 5:
+            continue  # short words match too many brands by accident
+        normalized = normalize_token(token)
+        for brand in TYPO_BRANDS:
+            if token == brand:
+                continue  # exactly the brand: handled by the brand rule, not a typo
+            limit = 1 if len(brand) < 8 else 2  # longer names allow one more typo
+            distance = edit_distance(normalized, brand)
+            if distance <= limit:
+                return Signal(
+                    rule="typosquatting",
+                    points=40,
+                    reason=f"'{token}' looks like a misspelling of '{brand}' "
+                           f"({distance} letter(s) different after removing look-alike tricks).",
+                )
+    return None
+
+
 OFFICIAL_DOMAINS = {
     "paypal": {"paypal.com"},
     "apple": {"apple.com", "icloud.com"},
@@ -182,9 +216,22 @@ SENSITIVE_WORDS = [
     "canadapost", "interac", "scotiabank",
 ]
 
+# Brands checked for look-alike spellings. "icloud" is left out on purpose:
+# the common word "cloud" is only one letter away from it.
+TYPO_BRANDS = [
+    "paypal", "apple", "google", "amazon", "microsoft", "netflix", "facebook",
+    "instagram", "whatsapp", "telegram", "roblox", "steamcommunity", "steampowered",
+    "shopify", "coinbase", "binance", "metamask", "trezor", "ledger", "outlook",
+    "office365", "linkedin", "dropbox", "docusign", "scotiabank", "interac",
+    "canadapost", "fedex",
+]
+
+# Digits that look like letters: 0->o, 1->l, 3->e, 4->a, 5->s, 7->t
+LOOKALIKE_DIGITS = str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t"})
+
 RULES = [check_http, check_at_symbol, check_ip_host, check_punycode, check_brand_impersonation, check_free_hosting,
          check_random_subdomain, check_sensitive_words,
-         check_domain_age]
+         check_domain_age, check_typosquatting]
 
 def analyze(url: str) -> dict:
     parsed = urlsplit(url)

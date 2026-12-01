@@ -14,7 +14,9 @@ from analyzer import (
     check_punycode,
     check_random_subdomain,
     check_sensitive_words,
+    check_typosquatting,
 )
+from similarity import edit_distance
 
 
 def test_http_triggers():
@@ -200,3 +202,36 @@ def test_ip_address_is_not_looked_up(monkeypatch):
         raise AssertionError("an IP address has no registration date")
     monkeypatch.setattr(analyzer, "fetch_registration_date", must_not_be_called)
     assert check_domain_age(urlsplit("http://192.168.1.1/login")) is None
+
+
+# --- edit distance & typosquatting -------------------------------------------
+
+def test_edit_distance_examples():
+    assert edit_distance("cat", "cut") == 1            # replace
+    assert edit_distance("steamconmmunity", "steamcommunity") == 1  # delete
+    assert edit_distance("kitten", "sitting") == 3
+    assert edit_distance("", "abc") == 3
+    assert edit_distance("same", "same") == 0
+
+
+def test_misspelled_brand_triggers():
+    result = check_typosquatting(urlsplit("https://robiox.com.gr/login"))
+    assert result is not None
+    assert "roblox" in result.reason
+
+
+def test_lookalike_digits_trigger():
+    assert check_typosquatting(urlsplit("https://sh0pify12.com")) is not None
+
+
+def test_typo_in_free_hosting_subdomain_triggers():
+    assert check_typosquatting(urlsplit("https://tab-trezr-en.pages.dev")) is not None
+
+
+def test_real_brand_domain_does_not_trigger():
+    assert check_typosquatting(urlsplit("https://www.roblox.com")) is None
+
+
+def test_common_word_near_a_brand_does_not_trigger():
+    assert check_typosquatting(urlsplit("https://cloud.example.com")) is None
+    assert check_typosquatting(urlsplit("https://example.com")) is None

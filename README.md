@@ -30,3 +30,7 @@ A learning project built with Python and FastAPI.
   mostly on pages.dev and blogspot.com.
 - The PhiUSIIL dataset was checked and rejected: all its legitimate URLs are
   HTTPS homepages with no paths.
+
+**Held-out test set** (OpenPhish feed downloaded 2026-11-23, no overlap with dev):
+Recall 70.7% at threshold 30 (dev: 77.3%), same 45 false positives on the benign set.
+Main remaining misses: typosquatted brand names (e.g. steamconmmunity.life, sh0pify12.com).
